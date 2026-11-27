@@ -4,14 +4,13 @@
 ساخت کاربر ادمین پیش‌فرض برای سیستم AccessUser.
 
 این اسکریپت:
-- اگه کاربر admin وجود نداشته باشه، می‌سازتش با یه رمز تصادفی
+- اگه کاربر admin وجود نداشته باشه، می‌سازتش با رمز پیش‌فرض admin/admin
 - اگه وجود داشته باشه، هیچی نمی‌کنه (از overwrite جلوگیری می‌کنه)
 
-نکته: رمز تصادفی فقط موقع ساخت چاپ می‌شه — حتماً یادداشتش کن
-و بعد از اولین ورود از پنل عوضش کن!
+نکته: رمز پیش‌فرض admin است و باید بعد از اولین ورود از پنل عوض بشه.
 
-v1.1: رمز تصادفی ۱۶ کاراکتری با secrets (رمز ثابت حذف شد)
-      از bcryptjs موجود در node_modules استاندارد استفاده می‌کنه
+v1.0 rev6: رمز پیش‌فرض admin/admin (مالک خودش بعداً عوض می‌کنه)
+          از bcryptjs موجود در node_modules استاندارد استفاده می‌کنه
 """
 
 import sqlite3
@@ -103,8 +102,8 @@ def main():
         conn.close()
         return
 
-    # ساخت admin با رمز تصادفی — v1.1 (بدون رمز ثابت)
-    password = ''.join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16))
+    # v1.0 rev6: رمز پیش‌فرض admin/admin — مالک خودش بعداً از پنل عوض می‌کنه
+    password = "admin"
     if not quiet:
         print("Hashing password...")
     password_hash = hash_password_bcrypt(password)
@@ -131,14 +130,14 @@ def main():
     ))
     conn.commit()
     if quiet:
-        # v1.1: فقط رمز — برای نوشتن امن در فایل (docker-entrypoint)
+        # v1.0 rev6: فقط رمز — برای نوشتن در فایل (docker-entrypoint)
         print(password)
     else:
         print("✅ Admin user created:")
         print("   username: admin")
         print(f"   password: {password}")
-        print("   ⚠️  این رمز فقط همین یک بار نمایش داده می‌شه — یادداشتش کن!")
-        print("   ⚠️  بعد از اولین ورود، از پنل → تنظیمات → تغییر رمز عوضش کن!")
+        print("   ⚠️  این رمز پیش‌فرض است — حتماً بعد از اولین ورود از پنل عوضش کن!")
+        print("   ⚠️  پنل → تنظیمات → تغییر رمز")
     conn.close()
 
 if __name__ == "__main__":

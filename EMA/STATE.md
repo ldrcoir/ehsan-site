@@ -1,7 +1,7 @@
 # STATE — وضعیت سه‌لایه (Online / GitHub / Offline)
 
 > Bara-ye Ehsan Morad (ehsanmorad.ir) — in file har-ta ke yeki az se laayehe
-> taghir mikoneh, bayad update besheh. Akharin update: 1405-09-05 (2026-11-25)
+> taghir mikoneh, bayad update besheh. Akharin update: 1405-09-07 (2026-11-27) — rev6 (admin/admin)
 
 ---
 
@@ -10,7 +10,7 @@
 | Chiz | Meghdar |
 |------|---------|
 | Version | v1.0 rev6 |
-| Tarikh-e release | 1405-09-05 (2026-11-25) |
+| Tarikh-e release | 1405-09-07 (2026-11-27) |
 | Commit-e main | (bebin: `git log --oneline -1`) |
 | Branch-e state | `server-state` (snapshot.json) |
 | Repo | github.com/ldrcoir/ehsan-site (public) |
@@ -46,11 +46,12 @@
 
 | Chiz | Meghdar |
 |------|---------|
-| Masir | `EMA/deployment/01-UPLOAD-ZIP/ehsan-site-v1.0-rev5-1405-09-05.zip` |
-| Andaze | 13,796,820 bytes (~13.8 MB) |
-| MD5 | `6051dd5a65b2a52031d25e1f38744689` |
-| Sha256 | `7253391010520738c0494ea8341fa6fc1ad051fa694edc692a9dcb678a7c7c48` |
+| Masir | `EMA/deployment/01-UPLOAD-ZIP/ehsan-site-v1.0-rev6-1405-09-07.zip` |
+| Andaze | 13,797,018 bytes (~13.8 MB) |
+| MD5 | `9f04bdce5e259066e33f86516d9f2d9b` |
+| Sha256 | `0e81474ece2e9e154fab4eb822525b158ce5230020a5170fa14e6b13aa88c5f8` |
 | Mohataviat | standalone (server.js + node_modules + .next/static) + src + install.sh + scripts |
+| Ramz-e admin | pish-farz: admin/admin (baed az avvalin vorood az panel taghir dahid) |
 
 **Chera 13.8 MB?** (soal-e shoma — javab-e kamel):
 

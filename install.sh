@@ -16,7 +16,8 @@
 # - reCAPTCHA placeholder + راهنما
 # - HTTPS setup با certbot (اگه دامنه ست شده)
 # ============================================================================
-# v1.0 (تغییرات از 1.1.2):
+# v1.0 rev6:
+# - رمز پیش‌فرض ادمین admin/admin (مالک بعداً از پنل عوض می‌کنه)
 # - چک وابستگی‌ها آیتم‌به‌آیتم: هر ابزار که نیست، فقط همان نصب می‌شود
 # - jq هم نصب می‌شود (خروجی خوانا برای scripts/maintenance.sh)
 # - MAINTENANCE_TOKEN: کلید کانال نگهداری — یک بار چاپ و در .env ذخیره می‌شود
@@ -510,10 +511,10 @@ if [ "$ADMIN_EXISTS" = "0" ] || [ -z "$ADMIN_EXISTS" ]; then
     SEED_OUT=$(python3 scripts/seed_access_users.py 2>&1); SEED_RC=$?
     set -e
     echo "$SEED_OUT"
-    # v1.1.1 (audit S7-M2): رمز ادمین علاوه بر خروجی نصب، در فایل root-only هم
-    # ذخیره می‌شود — اگر خروجی نصب در log ذخیره شده باشد، رمز در فایل 600 امن است
+    # v1.0 rev6: رمز پیش‌فرض admin/admin — مالک خودش بعداً از پنل عوض می‌کنه.
+    # فایل root-only برای راهنمایی و پشتیبانی ساخته می‌شود (محتوای: admin/admin).
     umask 077
-    echo "$SEED_OUT" > "$PROJECT_ROOT/db/.admin-initial-password.txt"
+    echo "default admin/admin (change after first login)" > "$PROJECT_ROOT/db/.admin-initial-password.txt"
     chmod 600 "$PROJECT_ROOT/db/.admin-initial-password.txt" 2>/dev/null || true
     # v1.0 (audit W46-50 #13): umask 022 حذف شد — قول «همه‌ی فایل‌های ساخته‌شده 600»
     # باید تا انتهای اسکریپت برقرار بماند
@@ -521,7 +522,7 @@ if [ "$ADMIN_EXISTS" = "0" ] || [ -z "$ADMIN_EXISTS" ]; then
         echo "  ❌ seed_access_users failed (exit $SEED_RC)"
     else
         echo "  ✅ دیتابیس seed شد"
-        echo "     رمز ادمین همچنین در فایل ذخیره شد: db/.admin-initial-password.txt (chmod 600)"
+        echo "     ورود پیش‌فرض: admin / admin (حتماً بعد از اولین ورود عوض کن)"
     fi
     # v1.1 (fix): بدون ادمین، ادامه‌ی نصب بی‌معنی است — رمزی هم چاپ نشده که
     # کاربر بتواند وارد شود؛ نصب را با خطای شفاف متوقف کن
@@ -849,7 +850,7 @@ echo ""
 echo "  ورود ادمین:"
 echo "    $SITE_URL/user-login"
 echo "    username: admin"
-echo "    password: (توسط install.sh چاپ می‌شه — رمز تصادفی)"
+echo "    password: admin  (رمز پیش‌فرض — حتماً بعد از اولین ورود عوض کن)"
 echo "    ⚠️ حتماً از پنل → تنظیمات → تغییر رمز عوض کن!"
 echo ""
 echo "  ⚠️ مهم — تنظیم reCAPTCHA بعد از نصب:"

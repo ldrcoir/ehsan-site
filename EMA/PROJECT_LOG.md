@@ -4,7 +4,37 @@
 
 ---
 
-## 📌 نسخه فعلی: v1.0 rev5 — 1405-09-05
+## 📌 نسخه فعلی: v1.0 rev6 — 1405-09-07 (رمز پیش‌فرض admin/admin)
+
+### v1.0 rev6 (2026-11-27 / 1405-09-07) — رمز پیش‌فرض admin/admin + یک ZIP رسمی
+
+تغییرات این نسخه نسبت به rev5:
+
+- **🔑 رمز پیش‌فرض ادمین admin/admin** — درخواست مالک برای راحتی اولین ورود:
+  - `scripts/seed_access_users.py` حالا با رمز ثابت «admin» کاربر admin را می‌سازد
+  - `install.sh` به‌جای «رمز تصادفی»، پیام «password: admin» را چاپ می‌کند
+  - `db/.admin-initial-password.txt` فقط یادآور «admin/admin» است (chmod 600)
+  - مالک بعد از اولین ورود، از پنل → تنظیمات → تغییر رمز، رمز قوی می‌گذارد
+  - `scripts/reset-admin-password.sh` همچنان برای فراموشی رمز، رمز تصادفی ۱۶ کاراکتری تولید می‌کند
+
+- **📦 یک ZIP رسمی واحد** (rev5 حذف شد، rev6 جایگزین):
+  - مسیر: `EMA/deployment/01-UPLOAD-ZIP/ehsan-site-v1.0-rev6-1405-09-07.zip`
+  - حجم: 13,797,018 bytes (~13.8 MB)
+  - MD5: `9f04bdce5e259066e33f86516d9f2d9b`
+  - Sha256: `0e81474ece2e9e154fab4eb822525b158ce5230020a5170fa14e6b13aa88c5f8`
+
+- **📖 راهنمای نصب از نو ساخته شد** (Finglish + فارسی، RTL، ۱۲ بخش):
+  - `EMA/deployment/۰۲-راهنمای-نصب-سایت.docx` (همچنین در `download/راهنمای-نصب-سایت-rev6.docx`)
+  - مقدمه، پیش‌نیازها، آپلود ZIP، install.sh، ورود admin/admin، تغییر رمز،
+    reCAPTCHA، Bale/Telegram webhook، کانال نگهداری، خطاهای رایج، بک‌آپ، پشتیبانی
+  - ۶ جدول callout (info/ok/warn/danger) برای تأکید بر نکات کلیدی
+  - کپی هم در `download/` برای دسترسی سریع مالک
+
+- **📋 STATE.md و VERSION.txt** به‌روزرسانی شدند با اطلاعات rev6 (تاریخ، hash، رمز پیش‌فرض).
+
+---
+
+## 📌 نسخه‌های قبلی
 
 ### v1.0 rev5 (2026-11-25 / 1405-09-05) — EMA/deployment/ pakejh-e nasb-e mofassal
 
