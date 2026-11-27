@@ -1,10 +1,27 @@
 ================================================================
   PERSONAL SITE — VERSION HISTORY & DEPLOYMENT GUIDE
-  آخرین نسخه: v1.0 rev6 (رمز پیش‌فرض admin/admin + پکیج نصب مفصل + STATE)
+  آخرین نسخه: v1.0 rev7 (nginx config inline + رمز پیش‌فرض admin/admin)
 ================================================================
 
-## 📌 نسخه فعلی: v1.0 rev6 — نسخه‌ی یک (پایه‌ی نهایی؛ تاریخچه‌ی قبلی v1.1.x/V18.x
+## 📌 نسخه فعلی: v1.0 rev7 — نسخه‌ی یک (پایه‌ی نهایی؛ تاریخچه‌ی قبلی v1.1.x/V18.x
    فقط به‌عنوان سابقه‌ی توسعه مونده و همه‌چیز زیر همین نسخه یک تحویل می‌شود)
+
+## 🆕 v1.0 rev7 (nginx config inline + رفع شکست نصب) :
+  + 🔧 رفع باگ بحرانی — فایل nginx-ehsanmorad.conf در پروژه نبود و install.sh
+    روی این خط می‌مرد:  «❌ کپی nginx config ناموفق بود — فایل nginx-ehsanmorad.conf
+    کنار install.sh هست؟»  (باگ از rev5 به جا مانده بود — هر بار نصب شکست می‌خورد)
+  + 📄 فایل nginx-ehsanmorad.conf (۱۸۰ خط) ساخته شد و داخل ZIP قرار گرفت:
+    · upstream ehsan_app → 127.0.0.1:3000 (Next.js standalone)
+    · server_name شامل هر سه دامنه + www
+    · gzip روی متن/اسکریپت/استایل/JSON/SVG
+    · هدرهای امنیتی: X-Frame-Options, X-Content-Type-Options, X-XSS-Protection,
+      Referrer-Policy, Permissions-Policy
+    · locationهای جداگانه: /_next/static/ (cache 30d), /api/ (no-cache + WS),
+      /ws/ (WebSocket 24h timeout), /user-login|admin (no-cache), /health
+    · بلاک فایل‌های مخفی و دیتابیس/بک‌آپ
+  + 🛡 install.sh حالا اگر فایل conf پیدا نشد، آن را inline تولید می‌کند (defensive)
+    — یعنی حتی اگر فایل از ZIP حذف شود، نصب باز هم موفق می‌شود
+  + 🔑 رمز پیش‌فرض ادمین همچنان admin/admin (از rev6)
 
 ## 🆕 v1.0 rev6 (رمز پیش‌فرض admin/admin + پکیج deployment + یک zip رسمی) :
   + 🔑 رمز پیش‌فرض ادمین admin/admin:

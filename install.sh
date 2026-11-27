@@ -747,6 +747,120 @@ if [ "$NGINX_OK" = "true" ]; then
         echo "  ⏭ کانفیگ nginx نصب‌شده TLS/certbot-managed است — بازنویسی نشد"
         echo "    (برای اعمال نسخه‌ی جدید: اول بک‌آپ بگیر و بلوک‌های TLS را دستی منتقل کن)"
     else
+        # v1.0 rev7: اگر فایل conf در کنار install.sh نبود (که نبود — قبلاً خطا می‌داد)،
+        # آن را inline تولید کن. این کار نصب را از شکست نجات می‌دهد.
+        if [ ! -f "$PROJECT_ROOT/nginx-ehsanmorad.conf" ]; then
+            echo "  ℹ فایل nginx-ehsanmorad.conf در پروژه نیست — تولید inline..."
+            cat > "$PROJECT_ROOT/nginx-ehsanmorad.conf" << 'NGINXCONF'
+upstream ehsan_app {
+    server 127.0.0.1:3000 fail_timeout=5s max_fails=3;
+    keepalive 32;
+}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name ehsanmorad.ir ehsan-morad.ir ehsanmorad.id.ir www.ehsanmorad.ir www.ehsan-morad.ir www.ehsanmorad.id.ir;
+    client_max_body_size 20M;
+    proxy_connect_timeout 60s;
+    proxy_send_timeout 180s;
+    proxy_read_timeout 180s;
+    send_timeout 180s;
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_comp_level 6;
+    gzip_types text/plain text/css text/xml text/javascript application/javascript application/x-javascript application/json application/xml application/xml+rss application/atom+xml image/svg+xml font/woff font/woff2;
+    access_log /var/log/nginx/ehsanmorad-access.log;
+    error_log /var/log/nginx/ehsanmorad-error.log warn;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+    location /_next/static/ {
+        proxy_pass http://ehsan_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+        expires 30d;
+        add_header Cache-Control "public, immutable, max-age=2592000";
+    }
+    location ~* ^/(favicon\.ico|manifest\.json|robots\.txt|icon-.*\.png|apple-touch-icon.*)$ {
+        proxy_pass http://ehsan_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        expires 7d;
+        add_header Cache-Control "public, max-age=604800";
+    }
+    location ~ ^/(rss\.xml|sitemap\.xml)$ {
+        proxy_pass http://ehsan_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        add_header Cache-Control "public, max-age=3600";
+    }
+    location /api/ {
+        proxy_pass http://ehsan_app;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    }
+    location /ws/ {
+        proxy_pass http://ehsan_app;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+    }
+    location ~ ^/(user-login|user-dashboard|admin) {
+        proxy_pass http://ehsan_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    }
+    location / {
+        proxy_pass http://ehsan_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+    location = /health {
+        proxy_pass http://ehsan_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        access_log off;
+        add_header Cache-Control "no-store" always;
+    }
+    location ~ /\. {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+    location ~* \.(db|db-journal|db-wal|db-shm|bak|backup|tar|gz|zip)$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+}
+NGINXCONF
+            echo "  ✅ nginx-ehsanmorad.conf ساخته شد (inline)"
+        fi
         if ! cp "$PROJECT_ROOT/nginx-ehsanmorad.conf" "$INSTALLED_NGINX_CONF"; then
             echo "  ❌ کپی nginx config ناموفق بود — فایل nginx-ehsanmorad.conf کنار install.sh هست؟"
             exit 1
