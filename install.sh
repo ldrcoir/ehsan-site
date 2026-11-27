@@ -16,11 +16,10 @@
 # - reCAPTCHA placeholder + راهنما
 # - HTTPS setup با certbot (اگه دامنه ست شده)
 # ============================================================================
-# v1.0 rev6:
-# - رمز پیش‌فرض ادمین admin/admin (مالک بعداً از پنل عوض می‌کنه)
-# - چک وابستگی‌ها آیتم‌به‌آیتم: هر ابزار که نیست، فقط همان نصب می‌شود
-# - jq هم نصب می‌شود (خروجی خوانا برای scripts/maintenance.sh)
-# - MAINTENANCE_TOKEN: کلید کانال نگهداری — یک بار چاپ و در .env ذخیره می‌شود
+# v1.0 rev8:
+# - nginx config هم داخل ZIP هست و هم inline تولید می‌شود (defensive)
+# - diagnostic step در انتها: تست اتصال، تست nginx، تست سرویس
+# - پیام موفقیت شامل URL و دستورات تست
 # ============================================================================
 set -eo pipefail
 # v1.0 (audit W36-40 #12): خطای وسط نصب باید خط را گزارش کند — بدون ERR trap،
@@ -747,10 +746,11 @@ if [ "$NGINX_OK" = "true" ]; then
         echo "  ⏭ کانفیگ nginx نصب‌شده TLS/certbot-managed است — بازنویسی نشد"
         echo "    (برای اعمال نسخه‌ی جدید: اول بک‌آپ بگیر و بلوک‌های TLS را دستی منتقل کن)"
     else
-        # v1.0 rev7: اگر فایل conf در کنار install.sh نبود (که نبود — قبلاً خطا می‌داد)،
-        # آن را inline تولید کن. این کار نصب را از شکست نجات می‌دهد.
+        # v1.0 rev8: اگر فایل conf در کنار install.sh نبود، آن را inline تولید کن.
+        # این کار نصب را از شکست نجات می‌دهد. ابتدا مسیر را چاپ می‌کنیم تا کاربر ببیند.
+        echo "  ℹ جستجوی nginx-ehsanmorad.conf در: $PROJECT_ROOT/nginx-ehsanmorad.conf"
         if [ ! -f "$PROJECT_ROOT/nginx-ehsanmorad.conf" ]; then
-            echo "  ℹ فایل nginx-ehsanmorad.conf در پروژه نیست — تولید inline..."
+            echo "  ℹ فایل پیدا نشد — تولید inline..."
             cat > "$PROJECT_ROOT/nginx-ehsanmorad.conf" << 'NGINXCONF'
 upstream ehsan_app {
     server 127.0.0.1:3000 fail_timeout=5s max_fails=3;
@@ -946,12 +946,90 @@ elif [ -z "$SITE_URL" ]; then
 fi
 
 # ============================================================================
-# خروجی نهایی
+# قدم ۱۲ (rev8): Diagnostic — تست کامل نصب
 # ============================================================================
+echo ""
+echo "[12/12] Diagnostic (rev8)..."
+echo ""
+
+# 1. تست سرویس
+if systemctl is-active --quiet personal-site 2>/dev/null; then
+    echo "  ✅ سرویس personal-site: active"
+else
+    echo "  ❌ سرویس personal-site: غیرفعال"
+    echo "     لاگ: journalctl -u personal-site -n 30"
+fi
+
+# 2. تست nginx
+if command -v nginx >/dev/null 2>&1; then
+    if nginx -t 2>&1 | grep -q "successful"; then
+        echo "  ✅ Nginx config: valid"
+    else
+        echo "  ❌ Nginx config: invalid"
+        nginx -t 2>&1 | tail -3
+    fi
+    if systemctl is-active --quiet nginx 2>/dev/null; then
+        echo "  ✅ سرویس nginx: active"
+    else
+        echo "  ❌ سرویس nginx: غیرفعال"
+    fi
+fi
+
+# 3. تست localhost:3000
+CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:3000/ 2>/dev/null || echo "000")
+if [ "$CODE" = "200" ]; then
+    echo "  ✅ App (localhost:3000): 200 OK"
+else
+    echo "  ❌ App (localhost:3000): $CODE"
+    echo "     بررسی: journalctl -u personal-site -n 20"
+fi
+
+# 4. تست localhost:80 (nginx)
+CODE80=$(curl -s -o /dev/null -w "%{http_code}" --max-time 5 http://localhost:80/ 2>/dev/null || echo "000")
+if [ "$CODE80" = "200" ] || [ "$CODE80" = "301" ] || [ "$CODE80" = "302" ]; then
+    echo "  ✅ Nginx (localhost:80): $CODE80"
+else
+    echo "  ❌ Nginx (localhost:80): $CODE80"
+    echo "     بررسی: sudo nginx -t && sudo systemctl status nginx"
+fi
+
+# 5. تست فایروال
+if command -v ufw >/dev/null 2>&1; then
+    if ufw status 2>/dev/null | grep -q "active"; then
+        echo "  ✅ فایروال UFW: active"
+    else
+        echo "  ⚠ فایروال UFW: غیرفعال (توصیه می‌شود فعال شود)"
+    fi
+fi
+
+# 6. تست فایل‌های کلیدی
+echo ""
+echo "  فایل‌های کلیدی:"
+for f in "$PROJECT_ROOT/.env" "$PROJECT_ROOT/db/custom.db" "$PROJECT_ROOT/server.js" "$PROJECT_ROOT/nginx-ehsanmorad.conf" /etc/nginx/sites-available/nginx-ehsanmorad.conf /etc/systemd/system/personal-site.service; do
+    if [ -e "$f" ]; then
+        PERMS=$(stat -c '%a' "$f" 2>/dev/null || echo "?")
+        SIZE=$(stat -c '%s' "$f" 2>/dev/null || echo "?")
+        echo "    ✅ $f (perms=$PERMS, size=$SIZE)"
+    else
+        echo "    ❌ $f — MISSING"
+    fi
+done
+
+# 7. تست دیتابیس
+if command -v sqlite3 >/dev/null 2>&1 && [ -f "$PROJECT_ROOT/db/custom.db" ]; then
+    ADMIN_CHECK=$(sqlite3 "$PROJECT_ROOT/db/custom.db" "SELECT count(*) FROM AccessUser WHERE username='admin';" 2>/dev/null || echo "0")
+    if [ "$ADMIN_CHECK" = "1" ]; then
+        echo "  ✅ دیتابیس: کاربر admin وجود دارد"
+    else
+        echo "  ❌ دیتابیس: کاربر admin وجود ندارد — sudo python3 scripts/seed_access_users.py"
+    fi
+fi
+
+# 8. خلاصه‌ی نهایی
 echo ""
 echo "=========================================="
 if [ "$SUCCESS" = "true" ]; then
-    echo "  ✅ نصب کامل شد! (v$VERSION)"
+    echo "  ✅ نصب کامل شد! (v$VERSION rev8)"
 else
     echo "  ⚠ نصب انجام شد ولی سایت بالا نیومد"
     echo "  دستور بررسی: journalctl -u personal-site -n 30"

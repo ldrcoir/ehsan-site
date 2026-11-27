@@ -1,10 +1,30 @@
 ================================================================
   PERSONAL SITE — VERSION HISTORY & DEPLOYMENT GUIDE
-  آخرین نسخه: v1.0 rev7 (nginx config inline + رمز پیش‌فرض admin/admin)
+  آخرین نسخه: v1.0 rev8 (diagnostic + nginx config تضمین‌شده)
 ================================================================
 
-## 📌 نسخه فعلی: v1.0 rev7 — نسخه‌ی یک (پایه‌ی نهایی؛ تاریخچه‌ی قبلی v1.1.x/V18.x
+## 📌 نسخه فعلی: v1.0 rev8 — نسخه‌ی یک (پایه‌ی نهایی؛ تاریخچه‌ی قبلی v1.1.x/V18.x
    فقط به‌عنوان سابقه‌ی توسعه مونده و همه‌چیز زیر همین نسخه یک تحویل می‌شود)
+
+## 🆕 v1.0 rev8 (diagnostic + nginx config تضمین‌شده) :
+  + 🔧 مرحله‌ی ۱۲ (Diagnostic) به install.sh اضافه شد — بعد از نصب، ۸ تست خودکار:
+    · سرویس personal-site فعال؟
+    · nginx config معتبر؟ + سرویس nginx فعال؟
+    · App روی localhost:3000 پاسخ می‌دهد؟
+    · Nginx روی localhost:80 پاسخ می‌دهد؟
+    · فایروال UFW فعال؟
+    · فایل‌های کلیدی وجود دارند؟ (با perms/size)
+    · کاربر admin در دیتابیس؟
+  + 📜 scripts/diagnose.sh — اسکریپت تشخیص مستقل (روی سرور اجرا کن):
+    · ۱۰ تست کامل + راه‌حل برای هر خطا
+    · رنگی و خوانا
+    · تشخیص خودکار خطاهای رایج: EADDRINUSE, SQLITE_CANTOPEN, Cannot find module, prisma
+    · تست DNS و گواهی SSL برای هر سه دامنه
+    · دستور:  sudo bash scripts/diagnose.sh
+  + 🛡 nginx config inline — حالا با پیام verbose:
+    · مسیر جستجو چاپ می‌شود: $PROJECT_ROOT/nginx-ehsanmorad.conf
+    · اگر فایل نبود، inline تولید می‌شود (defensive)
+    · یعنی نصب دیگر روی مرحله‌ی Nginx گیر نمی‌کند
 
 ## 🆕 v1.0 rev7 (nginx config inline + رفع شکست نصب) :
   + 🔧 رفع باگ بحرانی — فایل nginx-ehsanmorad.conf در پروژه نبود و install.sh
