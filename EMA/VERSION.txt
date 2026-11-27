@@ -1,10 +1,29 @@
 ================================================================
   PERSONAL SITE — VERSION HISTORY & DEPLOYMENT GUIDE
-  آخرین نسخه: v1.0 rev8 (diagnostic + nginx config تضمین‌شده)
+  آخرین نسخه: v1.0 rev9 (رفع restart-loop سرویس + رفع خطای خط 1069)
 ================================================================
 
-## 📌 نسخه فعلی: v1.0 rev8 — نسخه‌ی یک (پایه‌ی نهایی؛ تاریخچه‌ی قبلی v1.1.x/V18.x
+## 📌 نسخه فعلی: v1.0 rev9 — نسخه‌ی یک (پایه‌ی نهایی؛ تاریخچه‌ی قبلی v1.1.x/V18.x
    فقط به‌عنوان سابقه‌ی توسعه مونده و همه‌چیز زیر همین نسخه یک تحویل می‌شود)
+
+## 🆕 v1.0 rev9 (رفع restart-loop سرویس + رفع خطای خط 1069) :
+  + 🐛 FIX ۱ — باگ quoting خط 1069 install.sh:
+    · echo با quoteهای تو در تو ({ "url": ... }) باعث می‌شد bash عبارت <domain> را
+      به‌عنوان input redirection بگیرد: «domain: No such file or directory»
+    · حالا با single-quote — نصب دیگر با این خطا نمی‌میرد
+  + 🐛 FIX ۲ — restart-loop بی‌نام سرویس (restart counter 23+):
+    · علت اصلی: hardening سخت systemd (ProtectSystem=full, ProtectHome=read-only,
+      RestrictAddressFamilies, CapabilityBoundingSet=) روی برخی VPSها/کرنل‌های
+      سالم‌تر exit-code بی‌نام می‌داد
+    · حالا فقط NoNewPrivileges + PrivateTmp + UMask — مینیمم امن، بدون loop
+    · ExecStart مسیر node مطلق تضمین می‌شود (status=203/EXEC نمی‌گیرد)
+  + 🐛 FIX ۳ — چک دوم openssl بعد از نصب پکیج‌ها:
+    · چک قدم ۲ قبل از نصب openssl بود و رد می‌شد؛ روی Ubuntu 20.04/Debian 11 با
+      openssl 1.1 موتور Prisma کرش می‌کرد — حالا بعد از نصب، چک صریح با پیام شفاف
+  + 📊 diagnostic بهتر — حالا «خطاهای واقعی» لاگ را نشان می‌دهد نه اسپم restart:
+    · grep روی error/cannot/EADDR/SQLITE/prisma از 200 خط آخر journal
+    · نمایش node -v و openssl version (دو علت اصلی کرش)
+    · در diagnose.sh هم همین فیلتر اضافه شد
 
 ## 🆕 v1.0 rev8 (diagnostic + nginx config تضمین‌شده) :
   + 🔧 مرحله‌ی ۱۲ (Diagnostic) به install.sh اضافه شد — بعد از نصب، ۸ تست خودکار:

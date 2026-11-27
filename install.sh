@@ -202,6 +202,24 @@ if command -v nginx &>/dev/null && ! systemctl is-active --quiet nginx 2>/dev/nu
     systemctl start nginx
     echo "  ✅ سرویس nginx استارت شد"
 fi
+
+# v1.0 rev9 — چک دوم openssl بعد از نصب پکیج‌ها (چکِ قدم ۲ قبل از نصب openssl بود
+# و رد می‌شد؛ روی Ubuntu 20.04/Debian 11 با openssl 1.1 موتور Prisma کرش می‌کند —
+# علت restart-loop بی‌نام سرویس)
+if command -v openssl &> /dev/null; then
+    OPENSSL_MAJOR=$(openssl version | awk '{print $2}' | cut -d. -f1)
+    if [ "${OPENSSL_MAJOR:-0}" -lt 3 ]; then
+        echo ""
+        echo "  ❌ این سیستم openssl $(openssl version | awk '{print $2}') دارد."
+        echo "     موتور Prisma داخل ZIP به openssl 3.0 نیاز دارد (Ubuntu 22.04+ / Debian 12+)."
+        echo "     سرویس با این سیستم بالا نمی‌آید — دو راه:"
+        echo "       ۱) OS را به Ubuntu 22.04/24.04 ارتقا بده (توصیه‌شده)"
+        echo "       ۲) روی همین سیستم: npm install && npm run build  (بازساخت engine)"
+        exit 1
+    else
+        echo "  ✅ openssl $(openssl version | awk '{print $2}') — سازگار با موتور Prisma"
+    fi
+fi
 # بررسی نهایی openssl (مهم برای تولید SESSION_SECRET)
 if ! command -v openssl &> /dev/null; then
     echo "  ❌ openssl پیدا نشد! نصب دستی: apt install -y openssl"
@@ -623,38 +641,46 @@ Environment=NODE_ENV=production
 # v1.1.1 (audit S10-M1): فقط loopback — nginx جلوی app است، پورت 3000 از بیرون بسته
 Environment=HOSTNAME=127.0.0.1
 Environment=PORT=3000
-# امنیت اضافه
-# v1.1 (fix): ProtectHome=true زیرمجموعه‌ی /home را برای systemd می‌پوشاند
-# (status=226/NAMESPACE) — چون مسیر نصب مستند /home/ehsan/personal-site است،
-# سرویس هرگز بالا نمی‌آمد. read-only با ReadWritePaths سازگار است.
+# v1.0 rev9 — FIX بحرانی: hardening سخت (ProtectSystem=full, ProtectHome=read-only,
+# RestrictAddressFamilies, CapabilityBoundingSet) روی برخی VPSها (کهنه‌تر kernel /
+# container) باعث exit-code بی‌نام و restart-loop می‌شد (counter 23+!). فقط مینیمم
+# امن را نگه می‌داریم؛ سایته بدون hardening سنگین هم با User غیر root + umask امن.
 NoNewPrivileges=true
-ProtectSystem=full
-ProtectHome=read-only
-# v1.1.2 (fix): db ممکن است در $PROJECT_ROOT/db باشد حتی وقتی WorkingDirectory
-# همان standalone است — بدون این مسیر sqlite3 خطای SQLITE_CANTOPEN می‌دهد
-ReadWritePaths=$SITE_DIR $PROJECT_ROOT/db $PROJECT_ROOT/backups
 PrivateTmp=true
-# v1.1.1 (audit S10-M4): hardening اضافه — مجموعه‌ی کم‌ریسک (بدون SystemCallFilter و
-# بدون MemoryDenyWriteExecute که JIT وی۸ را می‌شکند؛ با systemd-analyze security بسنجید)
-RestrictSUIDSGID=true
-RestrictRealtime=true
-LockPersonality=true
-ProtectKernelTunables=true
-ProtectKernelModules=true
-ProtectControlGroups=true
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-CapabilityBoundingSet=
 UMask=0077
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
+# v1.0 rev9 — exec مسیر node را مطلق تضمین کن (اگر node از nvm/مسیر غیراستاندارد باشد
+# سرویس با status=203/EXEC می‌مرد). NODE_BIN در قدم ۲ ست شده؛ اگر خالی، which node.
+NODE_BIN="$(which node)"
+if [ -z "$NODE_BIN" ]; then
+    NODE_BIN="/usr/bin/node"
+fi
+sed -i "s|ExecStart=.*server.js|ExecStart=$NODE_BIN server.js|" /etc/systemd/system/personal-site.service
+
 systemctl daemon-reload
 systemctl enable personal-site
 systemctl restart personal-site
-sleep 5
-echo "  ✅ سرویس اجرا شد"
+# v1.0 rev9 — بعد از استارت، وضعیت واقعی را بگو (نه همیشه «اجرا شد»)
+SVC_OK=false
+for _ in 1 2 3 4 5 6; do
+    sleep 2
+    if systemctl is-active --quiet personal-site 2>/dev/null; then
+        SVC_OK=true
+        break
+    fi
+    sleep 2
+done
+if [ "$SVC_OK" = "true" ]; then
+    echo "  ✅ سرویس اجرا شد"
+else
+    echo "  ❌ سرویس بالا نیامد — آخرین خطاهای لاگ:"
+    journalctl -u personal-site -n 15 --no-pager 2>/dev/null | tail -12 | sed 's/^/     /' || true
+    echo "  (نصب ادامه می‌یابد — بعداً: sudo bash scripts/diagnose.sh)"
+fi
 
 # ============================================================================
 # قدم ۹: بک‌آپ خودکار شبانه (cron) — v1.1
@@ -956,9 +982,23 @@ echo ""
 if systemctl is-active --quiet personal-site 2>/dev/null; then
     echo "  ✅ سرویس personal-site: active"
 else
-    echo "  ❌ سرویس personal-site: غیرفعال"
-    echo "     لاگ: journalctl -u personal-site -n 30"
+    echo "  ❌ سرویس personal-site: غیرفعال — خطاهای واقعی از لاگ:"
+    # v1.0 rev9: فقط خطاهای واقعی را نشان بده نه اسپم restart ها
+    ERR_LINES=$(journalctl -u personal-site --no-pager -n 200 2>/dev/null | grep -aiE "error|cannot|invalid|failed to|EADDR|SQLITE|P2025|prisma|exception" | tail -6)
+    if [ -n "$ERR_LINES" ]; then
+        echo "$ERR_LINES" | sed 's/^/     /'
+    else
+        journalctl -u personal-site -n 8 --no-pager 2>/dev/null | tail -6 | sed 's/^/     /'
+    fi
+    echo "     لاگ کامل: journalctl -u personal-site -n 50"
 fi
+
+# 1b. نسخه‌های کلیدی (علت‌های رایج کرش)
+echo ""
+echo "  نسخه‌ها:"
+echo "    node:    $(node -v 2>/dev/null || echo 'NOT FOUND')"
+echo "    openssl: $(openssl version 2>/dev/null || echo 'NOT FOUND') — باید 3.0+ باشد"
+echo "    nginx:   $(nginx -v 2>&1 | head -1 || echo 'NOT FOUND')"
 
 # 2. تست nginx
 if command -v nginx >/dev/null 2>&1; then
@@ -1066,7 +1106,7 @@ else
     echo "    (برای webhook، HTTPS لازم است — اول دامنه + certbot راه بیندازید)"
 fi
 echo "    ⚠️ v1.0: Secret از طریق هدر بومی پلتفرم ارسال می‌شه — موقع setWebhook این بدنه را بفرست:"
-echo "       { "url": "https://<domain>/api/bale/webhook", "secret_token": "<BALE_WEBHOOK_SECRET داخل .env>" }"
+echo '       { "url": "https://<domain>/api/bale/webhook", "secret_token": "<BALE_WEBHOOK_SECRET داخل .env>" }'
 echo "       (پلتفرم مقدار را در هدر X-Telegram-Bot-Api-Secret-Token برمی‌گرداند؛ هدر سفارشی x-webhook-secret هم پذیرفته می‌شود)"
 echo "    ⚠️ Secretها تو فایل .env هستن — با 'sudo cat .env' ببین"
 echo "    ⚠️ این مقادیر رو با کسی به اشتراک نذار!"

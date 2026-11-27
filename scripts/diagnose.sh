@@ -47,31 +47,39 @@ echo ""
 # ----------------------------------------------------------------------------
 # 2. لاگ‌های اخیر سرویس
 # ----------------------------------------------------------------------------
-echo "2️⃣  لاگ‌های اخیر سرویس (آخرین ۱۰ خط)"
-LOGS=$(journalctl -u personal-site -n 10 --no-pager 2>/dev/null)
+echo "2️⃣  لاگ‌های سرویس — فقط خطاهای واقعی (نه اسپم restart)"
+# v1.0 rev9: فیلتر خطوط systemd «Scheduled restart» که لاگ را پر می‌کنند
+LOGS=$(journalctl -u personal-site --no-pager -n 200 2>/dev/null | grep -aviE "scheduled restart|systemd\[1\]|started personal|stopping|stopped|consuming|unit entered|failed with result" | tail -12)
 if [ -n "$LOGS" ]; then
-    echo "$LOGS" | tail -10 | sed 's/^/    /'
+    echo "$LOGS" | sed 's/^/    /'
     # بررسی خطاهای رایج
-    if echo "$LOGS" | grep -q "EADDRINUSE"; then
+    if echo "$LOGS" | grep -qi "EADDRINUSE"; then
         fail "پورت ۳۰۰۰ اشغال است — سرویس دیگری روی آن اجرا می‌شود"
         info "راه‌حل: sudo lsof -i :3000  و سپس kill"
     fi
-    if echo "$LOGS" | grep -q "SQLITE_CANTOPEN"; then
+    if echo "$LOGS" | grep -qi "SQLITE_CANTOPEN"; then
         fail "دیتابیس باز نمی‌شود — مشکل دسترسی فایل"
         info "راه‌حل: sudo chown -R ehsansite:ehsansite $PROJECT_ROOT/db"
     fi
-    if echo "$LOGS" | grep -q "Cannot find module"; then
+    if echo "$LOGS" | grep -qi "Cannot find module"; then
         fail "ماژول گم شده — node_modules ناقص است"
         info "راه‌حل: ZIP را دوباره extract کن"
     fi
-    if echo "$LOGS" | grep -q "prisma"; then
-        fail "مشکل Prisma — احتمالاً engine با openssl سازگار نیست"
-        info "openssl ورژن: $(openssl version 2>/dev/null)"
+    if echo "$LOGS" | grep -qi "openssl\|libcrypto\|libssl"; then
+        fail "مشکل openssl — موتور Prisma با نسخه‌ی openssl سازگار نیست"
         info "باید openssl 3.0+ باشد (Ubuntu 22.04+)"
     fi
+    if echo "$LOGS" | grep -qi "prisma"; then
+        fail "مشکل Prisma — جزئیات در خطوط بالا"
+    fi
 else
-    warn "لاگ خالی است — سرویس ممکن است هرگز اجرا نشده باشد"
+    warn "خطای مشخصی در لاگ نیست"
 fi
+
+# نسخه‌های کلیدی — علت‌های رایج کرش
+echo ""
+info "node:    $(node -v 2>/dev/null || echo 'NOT FOUND')"
+info "openssl: $(openssl version 2>/dev/null || echo 'NOT FOUND') — باید 3.0+ باشد"
 echo ""
 
 # ----------------------------------------------------------------------------
