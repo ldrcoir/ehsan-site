@@ -600,10 +600,11 @@ fi
 # ============================================================================
 echo ""
 echo "[7/11] آماده‌سازی standalone..."
-if [ -f server.js ]; then
-    # حالت standalone — فایل‌ها از قبل هستن
-    echo "  ✅ standalone آماده"
-elif [ -d .next/standalone ]; then
+# v1.0 rev10-r6 — اولویت با .next/standalone است، نه server.js ریشه!
+# قبلاً «if -f server.js» اول می‌آمد و SITE_DIR هرگز به standalone تغییر نمی‌کرد؛
+# نتیجه: سرویس server.js ریشه را اجرا می‌کرد و «Cannot find module 'next'» می‌گرفت
+# (server.js ریشه به node_modules ریشه نیاز دارد که در zip رسمی نیست).
+if [ -d .next/standalone ]; then
     # حالت توسعه — کپی کن به standalone
     cp .env .next/standalone/.env
     chmod 600 .next/standalone/.env
