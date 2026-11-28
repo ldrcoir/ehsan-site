@@ -505,6 +505,16 @@ touch db/custom.db
 chmod 600 db/custom.db
 rm -f db/custom.db-journal db/custom.db-wal db/custom.db-shm
 
+# v1.0 rev10-r2 — بک‌آپ خودکار دیتابیس قبل از نصب (نیازی به دستور دستی نیست)
+mkdir -p backups && chmod 700 backups
+if [ -s db/custom.db ]; then
+    STAMP_BK=$(date +%Y%m%d-%H%M%S)
+    cp -p db/custom.db "backups/db-pre-install-$STAMP_BK.db" 2>/dev/null || true
+    chmod 600 "backups/db-pre-install-$STAMP_BK.db" 2>/dev/null || true
+    ls -1t backups/db-pre-install-*.db 2>/dev/null | tail -n +6 | xargs -r rm -f
+    echo "  ✅ بک‌آپ خودکار دیتابیس: backups/db-pre-install-$STAMP_BK.db"
+fi
+
 # v1.1: apply_schema.py همیشه اجرا می‌شه (CREATE TABLE IF NOT EXISTS-safe)
 # — schema drift روی آپگریدها خودش heal می‌شه
 echo "  ساخت/به‌روزرسانی جداول (apply_schema.py)..."
@@ -579,6 +589,8 @@ elif [ -d .next/standalone ]; then
     # v1.1 (fix): cp -r db .next/standalone/db در re-run تودرتو می‌شد
     # (.next/standalone/db/db/custom.db) — دیتابیس تازه هرگز جایگزین نمی‌شد
     mkdir -p .next/standalone/db
+    # v1.0 rev10-r2 — WAL/SHM کهنه‌ی standalone قبلی را پاک کن تا با db تازه قاطی نشود
+    rm -f .next/standalone/db/custom.db-wal .next/standalone/db/custom.db-shm .next/standalone/db/custom.db-journal 2>/dev/null || true
     cp db/custom.db .next/standalone/db/ 2>/dev/null || true
     chmod 600 .next/standalone/db/*.db 2>/dev/null || true
     cp -r .next/static .next/standalone/.next/ 2>/dev/null || true
