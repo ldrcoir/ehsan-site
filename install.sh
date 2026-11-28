@@ -499,6 +499,21 @@ if systemctl is-active --quiet personal-site 2>/dev/null; then
     systemctl stop personal-site
     echo "  سرویس موقتاً متوقف شد (برای امنیت دیتابیس)"
 fi
+# v1.0 rev10-r4 — واحد قدیمی با نام دیگر (ehsan-site) هم اگر فعال است متوقف شود؛
+# وگرنه پروسه‌ی کهنه پورت 3000 را نگه می‌دارد و سرویس جدید EADDRINUSE می‌گیرد
+if systemctl is-active --quiet ehsan-site 2>/dev/null; then
+    systemctl stop ehsan-site 2>/dev/null || true
+    echo "  واحد قدیمی ehsan-site هم متوقف شد"
+fi
+# v1.0 rev10-r4 — هر پروسه‌ی دیگری که پورت 3000 را گرفته، آزاد می‌شود؛
+# بدون این، سرویس جدید بالا نمی‌آید ولی تست سلامت «پروسه‌ی کهنه» را می‌بیند و همه‌چیز سبز به نظر می‌رسد
+if command -v fuser >/dev/null 2>&1; then
+    if fuser 3000/tcp >/dev/null 2>&1; then
+        fuser -k 3000/tcp >/dev/null 2>&1 || true
+        sleep 1
+        echo "  ✅ پورت 3000 آزاد شد (پروسه‌ی کهنه بسته شد)"
+    fi
+fi
 mkdir -p db
 chmod 700 db
 touch db/custom.db
@@ -712,6 +727,41 @@ else
     echo "  ❌ سرویس بالا نیامد — آخرین خطاهای لاگ:"
     journalctl -u personal-site -n 15 --no-pager 2>/dev/null | tail -12 | sed 's/^/     /' || true
     echo "  (نصب ادامه می‌یابد — بعداً: sudo bash scripts/diagnose.sh)"
+fi
+
+# v1.0 rev10-r4 — تشخیص «پروسه‌ی کهنه»: HTML سرو‌شده روی 3000 باید به chunk هایی
+# اشاره کند که واقعاً روی دیسک همین بیلد وجود دارند. اگر نه، یعنی یک پروسه‌ی قدیمی
+# هنوز جواب می‌دهد و سرویس جدید در واقع بالا نیامده — kill و restart دوباره.
+check_serving_build_matches_disk() {
+    local ref html_disk_ok="false"
+    ref=$(curl -s --max-time 5 "http://127.0.0.1:3000/" 2>/dev/null | grep -oE '/_next/static/chunks/[^" ]+\.js' | head -1)
+    [ -z "$ref" ] && return 0   # اگر HTML نگرفت، از این چک عبور کن (تست سلامت جداگانه هست)
+    local rel="${ref#/_next}"
+    if [ -f "$SITE_DIR/.next/static$rel" ]; then
+        return 0
+    fi
+    return 1
+}
+if [ "$SVC_OK" = "true" ]; then
+    sleep 1
+    if ! check_serving_build_matches_disk; then
+        echo "  ⚠ پروسه‌ی کهنه روی پورت 3000 جواب می‌داد — بستن و استارت مجدد..."
+        systemctl stop personal-site 2>/dev/null || true
+        systemctl stop ehsan-site 2>/dev/null || true
+        command -v fuser >/dev/null 2>&1 && fuser -k 3000/tcp >/dev/null 2>&1 || true
+        sleep 2
+        systemctl restart personal-site
+        sleep 3
+        if check_serving_build_matches_disk; then
+            echo "  ✅ حالا سرویسِ جدید با بیلد جدید روی 3000 است"
+        else
+            echo "  ❌ هنوز پروسه‌ی کهنه روی پورت 3000 است! دستی اجرا کن:"
+            echo "     sudo ss -ltnp | grep :3000   ← پیدا کن چه پروسه‌ای گرفته"
+            echo "     sudo kill <PID>              ← بعد: sudo systemctl restart personal-site"
+        fi
+    else
+        echo "  ✅ بیلد روی دیسک همان است که سرو می‌شود (بدون پروسه‌ی کهنه)"
+    fi
 fi
 
 # ============================================================================
