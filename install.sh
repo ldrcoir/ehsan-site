@@ -661,6 +661,20 @@ if [ -z "$NODE_BIN" ]; then
 fi
 sed -i "s|ExecStart=.*server.js|ExecStart=$NODE_BIN server.js|" /etc/systemd/system/personal-site.service
 
+# v1.0 rev10 — بررسی سلامت بیلد: هر chunk ای که HTML/build-manifest ارجاع می‌دهد
+# باید واقعاً روی دیسک موجود باشد؛ وگرنه سرویس «بالا» می‌آید ولی مرورگر
+# ChunkLoadError می‌گیرد و صفحه‌ی «خطا در بارگذاری صفحه» نشان داده می‌شود.
+if [ -f "$PROJECT_ROOT/scripts/verify_build_chunks.py" ] && command -v python3 >/dev/null 2>&1; then
+    if ! python3 "$PROJECT_ROOT/scripts/verify_build_chunks.py" >/dev/null 2>&1; then
+        echo ""
+        echo "  ❌ بیلد ناقص است: برخی chunkهای ارجاع‌شده روی دیسک نیستند."
+        echo "     → ZIP را دوباره آپلود و کامل unzip کنید و دوباره: sudo ./install.sh"
+        exit 1
+    else
+        echo "  ✅ بیلد سالم است (همه‌ی chunkها موجودند)"
+    fi
+fi
+
 systemctl daemon-reload
 systemctl enable personal-site
 systemctl restart personal-site

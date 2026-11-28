@@ -1,3 +1,10 @@
+v1.0 rev10 (1405-09-07) — رفع نهایی «صفحه‌ی خطا در بارگذاری صفحه»
+  · علت: بیلد مخلوط — HTML به chunk ارجاع می‌داد که روی دیسک نبود (500) → ChunkLoadError
+  · package.json: قبل از کپی static در standalone، static قبلی پاک می‌شود (rm -rf) → دیگر بیلد مخلوط ممکن نیست
+  · scripts/verify_build_chunks.py: بعد از بیلد و بعد از unzip روی سرور، همه‌ی ارجاع‌ها چک می‌شوند
+  · install.sh: قبل از استارت سرویس، سلامت بیلد را verify می‌کند؛ ناقص بود → توقف با پیام واضح
+  · ZIP سبک‌تر شد: فقط .next/standalone (نه کل .next) + حذف engineهای بلااستفاده (musl/sqlserver/mysql/…) — 48MB
+  · سرویس فقط از .next/standalone اجرا می‌شود؛ node_modules سطح بالا حذف شد (standalone خودکفاست)
 ================================================================
   PERSONAL SITE — VERSION HISTORY & DEPLOYMENT GUIDE
   آخرین نسخه: v1.0 rev9 (رفع restart-loop سرویس + رفع خطای خط 1069)
