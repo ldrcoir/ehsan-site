@@ -639,6 +639,13 @@ fi
 # ============================================================================
 echo ""
 echo "[8/11] systemd service..."
+# v1.0 rev10-r5 — عبور (traverse): کاربر سرویس (ehsansite) باید بتواند از
+# /home/<user> تا $SITE_DIR را رد شود؛ وگرنه systemd با
+# «CHDIR ... Permission denied» کرش-لوپ می‌کند (خطای واقعی سرور کاربر).
+PROJ_PARENT="$(dirname "$PROJECT_ROOT")"
+chmod 711 "$PROJ_PARENT" 2>/dev/null || true
+# unzip با root اجرا شده باشد — همه‌چیز root-owned می‌شود؛ دایرکتوری‌ها باید 755 باشند
+find "$PROJECT_ROOT" -type d ! -name db ! -name backups -exec chmod 755 {} + 2>/dev/null || true
 if ! id -u ehsansite &>/dev/null; then
     useradd -r -s /bin/false -d "$SITE_DIR" ehsansite 2>/dev/null || true
 fi

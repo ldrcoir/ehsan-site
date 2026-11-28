@@ -1,3 +1,4 @@
+v1.0 rev10-r5 — علت CHDIR Permission denied: unzip با root → root-owned + /home/<user> بدون اجازه‌ی عبور برای ehsansite. اکنون: chmod 711 روی پدر پروژه + chmod 755 همه‌ی دایرکتوری‌های پروژه (به‌جز db/backups) قبل از ساخت unit
 v1.0 rev10-r4 — علت اصلی «همان خطا»: پروسه‌ی کهنه روی پورت 3000 می‌ماند و install.sh متوجه نمی‌شد. اکنون: توقف ehsan-site قدیمی + آزادسازی پورت 3000 (fuser) + بعد از استارت، تطبیق بیلدِ سرو‌شده با دیسک چک می‌شود؛ کهنه بود → kill و restart خودکار
 v1.0 rev10-r3 — bcryptjs در ZIP برگشت (seed به آن نیاز دارد) + install.sh اگر نبود خودش npm install bcryptjs می‌کند — smoke: seed موفق admin/admin
 v1.0 rev10-r2 (1405-09-07) — ZIP دیگر db ندارد (خطر بازنویسی دیتابیس صفر شد)؛ install.sh بک‌آپ خودکار db می‌گیرد؛ WAL/SHM کهنه‌ی standalone پاک می‌شود
