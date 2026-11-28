@@ -532,6 +532,12 @@ if [ "$ADMIN_EXISTS" = "0" ] || [ -z "$ADMIN_EXISTS" ]; then
     python3 scripts/seed_content.py 2>&1 | tail -2 || echo "  ⚠ seed_content failed"
     python3 scripts/seed_equipment.py 2>&1 | tail -2 || echo "  ⚠ seed_equipment failed"
     python3 scripts/seed_texts.py 2>&1 | tail -2 || echo "  ⚠ seed_texts failed"
+    # v1.0 rev10-r2 — bcryptjs باید در node_modules باشد (seed از طریق node هش می‌کند)؛
+    # اگر نیست، همین‌جا نصب می‌شود تا seed هرگز به ERROR bcryptjs نخورد
+    if [ ! -d "$PROJECT_ROOT/node_modules/bcryptjs" ] && command -v npm >/dev/null 2>&1; then
+        echo "  bcryptjs پیدا نشد — نصب موقت..."
+        (cd "$PROJECT_ROOT" && npm install bcryptjs --no-save --no-audit --no-fund --loglevel=error) >/dev/null 2>&1 || true
+    fi
     # v1.1: خروجی کامل + exit code — رمز تصادفی ادمین باید اینجا دیده بشه
     # (set +e موقتی تا خطای seed، کل install رو نکشه)
     set +e
